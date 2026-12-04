@@ -130,6 +130,19 @@ test('the website page flags saved changes that are not published yet', function
             ->where('website.pendingChanges', 1));
 });
 
+test('the look picker links to the editor themes and to a full preview of each look', function () {
+    $team = teamWithWebsite();
+
+    $this->actingAs($team->owner())
+        ->get(route('website.show'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('website.themesUrl', fn (string $url) => str_starts_with($url, editorUrl($team)) && str_ends_with($url, '?panel=themes'))
+            ->has('website.lookPreviewUrls', count(WebsiteLook::cases()))
+            ->where('website.lookPreviewUrls', fn ($urls) => collect(WebsiteLook::cases())->every(
+                fn (WebsiteLook $look) => str_contains($urls[$look->value], 'panel=themes') && str_ends_with($urls[$look->value], "preset={$look->value}"),
+            )));
+});
+
 test('owners can take the website offline and back online', function () {
     $team = teamWithWebsite();
 

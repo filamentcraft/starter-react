@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "f1d7f620fbfe8d0cb6636d4507c13db1",
+    "content-hash": "a39ebeca29faf2cb2683e53e1a156465",
     "packages": [
         {
             "name": "anourvalar/eloquent-serialize",
@@ -1787,11 +1787,11 @@
         },
         {
             "name": "filamentcraft/filamentcraft",
-            "version": "v1.42.10",
+            "version": "v1.42.13",
             "dist": {
                 "type": "zip",
-                "url": "https://packages.filamentcraft.dev/dist/v1.42.10.zip",
-                "shasum": "21c5cb3f99f5bf69a9988346461d2bbf4d32de46"
+                "url": "https://packages.filamentcraft.dev/dist/v1.42.13.zip",
+                "shasum": "f3202cfd6bf66855d1e70b75f7555cc403bf6178"
             },
             "require": {
                 "filament/filament": "^4.0|^5.0",
@@ -1877,7 +1877,7 @@
                 "email": "hello@filamentcraft.dev",
                 "docs": "https://filamentcraft.dev/guide/introduction"
             },
-            "time": "2026-12-04T22:18:32+00:00"
+            "time": "2026-12-04T23:37:07+00:00"
         },
         {
             "name": "fruitcake/php-cors",

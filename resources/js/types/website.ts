@@ -40,6 +40,8 @@ export type Website = {
     isLive: boolean;
     url: string;
     editUrl: string | null;
+    themesUrl: string | null;
+    lookPreviewUrls: Record<string, string | null>;
     unreadSubmissions: number;
     latestSubmissions: WebsiteSubmissionPreview[];
     regions: WebsiteRegion[];

@@ -2,10 +2,12 @@ import { Form, Head, Link, router, usePage } from '@inertiajs/react';
 import {
     Check,
     CircleAlert,
+    Eye,
     ExternalLink,
     Globe,
     House,
     Inbox,
+    Palette,
     PanelsTopLeft,
     PencilRuler,
     Undo2,
@@ -483,26 +485,38 @@ function LookPicker({
                 <Heading
                     variant="small"
                     title="Look"
-                    description="Colors, fonts and button shapes. Switching keeps your pages and words. For a look with its own pages, use Themes in the editor."
+                    description="Colors, fonts and button shapes. Switching keeps your pages and words."
                 />
-                {website.canUndoLook ? (
-                    <Button
-                        variant="outline"
-                        size="sm"
-                        disabled={pending !== null}
-                        onClick={undoChange}
-                    >
-                        {pending === 'undo' ? <Spinner /> : <Undo2 />}
-                        {website.undoLookLabel
-                            ? `Undo switch to ${website.undoLookLabel}`
-                            : 'Undo last change'}
-                    </Button>
-                ) : null}
+                <div className="flex flex-wrap gap-2">
+                    {website.canUndoLook ? (
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={pending !== null}
+                            onClick={undoChange}
+                        >
+                            {pending === 'undo' ? <Spinner /> : <Undo2 />}
+                            {website.undoLookLabel
+                                ? `Undo switch to ${website.undoLookLabel}`
+                                : 'Undo last change'}
+                        </Button>
+                    ) : null}
+                    {website.themesUrl ? (
+                        <Button variant="ghost" size="sm" asChild>
+                            <a href={website.themesUrl}>
+                                <Palette />
+                                Browse themes in the editor
+                            </a>
+                        </Button>
+                    ) : null}
+                </div>
             </div>
 
             <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                 {looks.map((option) => {
                     const isCurrent = website.look === option.value;
+                    const previewUrl =
+                        website.lookPreviewUrls[option.value] ?? null;
 
                     return (
                         <li
@@ -529,24 +543,53 @@ function LookPicker({
                                 {option.description}
                             </p>
                             <LookMeta option={option} />
-                            {isCurrent ? null : (
-                                <Button
-                                    variant="outline"
-                                    size="sm"
-                                    className="mt-auto"
-                                    disabled={pending !== null}
-                                    onClick={() => apply(option.value)}
-                                >
-                                    {pending === option.value ? (
-                                        <Spinner />
-                                    ) : null}
-                                    Use this look
-                                </Button>
-                            )}
+                            <div className="mt-auto flex flex-col gap-1">
+                                {isCurrent ? null : (
+                                    <Button
+                                        variant="outline"
+                                        size="sm"
+                                        disabled={pending !== null}
+                                        onClick={() => apply(option.value)}
+                                    >
+                                        {pending === option.value ? (
+                                            <Spinner />
+                                        ) : null}
+                                        Use this look
+                                    </Button>
+                                )}
+                                {previewUrl ? (
+                                    <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        className="text-muted-foreground"
+                                        asChild
+                                    >
+                                        <a
+                                            href={previewUrl}
+                                            aria-label={`Preview with its pages: ${option.label}`}
+                                        >
+                                            <Eye />
+                                            Preview with its pages
+                                        </a>
+                                    </Button>
+                                ) : null}
+                            </div>
                         </li>
                     );
                 })}
             </ul>
+
+            <p className="text-sm text-muted-foreground">
+                <strong className="font-medium text-foreground">
+                    Use this look
+                </strong>{' '}
+                restyles the pages you have and keeps every word.{' '}
+                <strong className="font-medium text-foreground">
+                    Preview with its pages
+                </strong>{' '}
+                opens the editor on the full theme, sample pages included, and
+                changes nothing until you apply it there.
+            </p>
 
             {website.look === null ? (
                 <p className="text-sm text-muted-foreground">

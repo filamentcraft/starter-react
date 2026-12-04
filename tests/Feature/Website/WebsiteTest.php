@@ -4,18 +4,19 @@ use App\Actions\Website\CreateWebsite;
 use App\Enums\TeamRole;
 use App\Models\Team;
 use App\Models\User;
-use FilamentCraft\Blueprints\StarterFamily;
+use App\Website\WebsiteLook;
 use FilamentCraft\Editor\EditorUrl;
 use FilamentCraft\Editor\Pages\EditorPage;
 use FilamentCraft\Enums\SiteStatus;
 use FilamentCraft\Models\Submission;
+use FilamentCraft\Seo\SiteSeoSettings;
 use Inertia\Testing\AssertableInertia as Assert;
 
 function teamWithWebsite(?User $owner = null): Team
 {
     $team = ($owner ?? User::factory()->create())->currentTeam;
 
-    app(CreateWebsite::class)->handle($team, StarterFamily::Modern);
+    app(CreateWebsite::class)->handle($team, WebsiteLook::Studio);
 
     return $team;
 }
@@ -34,14 +35,16 @@ test('owners see the website builder prompt before a website exists', function (
         ->assertInertia(fn (Assert $page) => $page
             ->component('website/show')
             ->where('website', null)
-            ->has('families', count(StarterFamily::cases())));
+            ->has('looks', count(WebsiteLook::cases()))
+            ->where('looks.0.value', WebsiteLook::Studio->value)
+            ->where('defaultLook', WebsiteLook::default()->value));
 });
 
-test('owners can create the team website from a style family', function () {
+test('owners can create the team website from a look', function () {
     $user = User::factory()->create();
 
     $this->actingAs($user)
-        ->post(route('website.store'), ['family' => StarterFamily::Editorial->value])
+        ->post(route('website.store'), ['look' => WebsiteLook::Workshop->value])
         ->assertRedirect(route('website.show'));
 
     $site = $user->currentTeam->website();
@@ -53,23 +56,78 @@ test('owners can create the team website from a style family', function () {
     $this->get(route('website.show'))
         ->assertInertia(fn (Assert $page) => $page
             ->where('website.isLive', true)
+            ->where('website.look', WebsiteLook::Workshop->value)
             ->where('website.pages.0.isHomepage', true)
-            ->where('website.pages.0.editUrl', editorUrl($user->currentTeam)));
+            ->where('website.pages.0.editUrl', editorUrl($user->currentTeam))
+            ->where('website.pages', fn ($pages) => collect($pages)->pluck('name')->all() === ['Home', 'Services', 'About', 'Contact']));
 });
 
 test('creating a website twice keeps the first one', function () {
     $team = teamWithWebsite();
 
     $this->actingAs($team->owner())
-        ->post(route('website.store'), ['family' => StarterFamily::Bold->value]);
+        ->post(route('website.store'), ['look' => WebsiteLook::Local->value]);
 
     expect($team->sites()->count())->toBe(1);
 });
 
-test('the style family must be a known one', function () {
+test('the look must be a known one', function () {
     $this->actingAs(User::factory()->create())
-        ->post(route('website.store'), ['family' => 'neon'])
-        ->assertSessionHasErrors('family');
+        ->post(route('website.store'), ['look' => 'neon'])
+        ->assertSessionHasErrors('look');
+});
+
+test('owners can switch the look and undo it', function () {
+    $team = teamWithWebsite();
+    $pages = $team->website()->templates()->pluck('name')->all();
+
+    $this->actingAs($team->owner())
+        ->patch(route('website.look'), ['look' => WebsiteLook::Practice->value])
+        ->assertRedirect(route('website.show'));
+
+    expect($team->website()->settings_json['color_scheme'])->toBe(WebsiteLook::Practice->value)
+        ->and($team->website()->templates()->pluck('name')->all())->toBe($pages);
+
+    $this->get(route('website.show'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('website.look', WebsiteLook::Practice->value)
+            ->where('website.canUndoLook', true));
+
+    $this->delete(route('website.look.undo'))->assertRedirect(route('website.show'));
+
+    expect($team->website()->settings_json['color_scheme'])->toBe(WebsiteLook::Studio->value);
+
+    $this->get(route('website.show'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('website.look', WebsiteLook::Studio->value)
+            ->where('website.canUndoLook', false));
+});
+
+test('members without the website permission cannot change the look', function () {
+    $team = teamWithWebsite();
+    $member = User::factory()->create();
+    $team->members()->attach($member, ['role' => TeamRole::Member->value]);
+
+    $this->actingAs($member)
+        ->patch(route('website.look', ['current_team' => $team->slug]), ['look' => WebsiteLook::Local->value])
+        ->assertForbidden();
+
+    expect($team->website()->settings_json['color_scheme'])->toBe(WebsiteLook::Studio->value);
+});
+
+test('the website page flags saved changes that are not published yet', function () {
+    $team = teamWithWebsite();
+    $home = $team->website()->homepageTemplate;
+    $revision = $home->headRevision->replicate();
+    $revision->save();
+    $home->update(['head_revision_id' => $revision->getKey()]);
+
+    $this->actingAs($team->owner())
+        ->get(route('website.show'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('website.pages.0.hasUnpublishedChanges', true)
+            ->where('website.pages.1.hasUnpublishedChanges', false)
+            ->where('website.pendingChanges', 1));
 });
 
 test('owners can take the website offline and back online', function () {
@@ -179,6 +237,12 @@ test('the inbox lists and marks the team\'s submissions', function () {
             ->where('submissions.0.sender', 'Ada')
             ->where('submissions.0.isRead', false));
 
+    $this->get(route('website.show'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('website.unreadSubmissions', 1)
+            ->where('website.latestSubmissions.0.sender', 'Ada')
+            ->where('website.latestSubmissions.0.excerpt', 'Hello'));
+
     $this->patch(route('website.inbox.read', ['submission' => $submission->getKey()]));
 
     expect($submission->fresh()->isRead())->toBeTrue();
@@ -192,4 +256,19 @@ test('submissions of another team are out of reach', function () {
     $this->actingAs($mine->owner())
         ->patch(route('website.inbox.read', ['current_team' => $mine->slug, 'submission' => $submission->getKey()]))
         ->assertNotFound();
+});
+
+test('a new website starts with a share image and a description', function () {
+    $team = teamWithWebsite();
+
+    expect(SiteSeoSettings::values($team->website()))
+        ->description->toBe(__('website-looks.studio.tagline'))
+        ->og_image->toBe('/images/themes/studio/hero.webp');
+});
+
+test('the root sitemap and robots.txt list every live website', function () {
+    $team = teamWithWebsite();
+
+    $this->get('/sitemap.xml')->assertOk()->assertSee(route('website.public', ['tenantSlug' => $team->slug]), escape: false);
+    $this->get('/robots.txt')->assertOk()->assertSee('Sitemap: '.route('sitemap'));
 });

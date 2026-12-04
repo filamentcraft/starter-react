@@ -2,7 +2,7 @@
 
 namespace App\Http\Requests\Website;
 
-use FilamentCraft\Blueprints\StarterFamily;
+use App\Website\WebsiteLook;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -17,7 +17,7 @@ class CreateWebsiteRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'family' => ['required', Rule::enum(StarterFamily::class)],
+            'look' => ['required', Rule::enum(WebsiteLook::class)],
         ];
     }
 }
